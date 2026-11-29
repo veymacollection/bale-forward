@@ -22,6 +22,6 @@ jobs:
       - run: |
           git config user.name bot
           git config user.email bot@users.noreply.github.com
-          git add state.json
+          git add state.json map.json
           git commit -m "state" || true
           git push

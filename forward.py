@@ -35,6 +35,9 @@ for u in r.get("result", []):
     else:
         groups.append((chat["id"], [post["message_id"]], reply))
 
+def save(src, ch, dst):
+    idmap.setdefault(str(src), {})[ch] = dst
+
 def send(ch, from_id, ids, reply):
     dest_reply = None
     if reply:
@@ -49,8 +52,7 @@ def send(ch, from_id, ids, reply):
                 "reply_to_message_id": dest_reply})
             time.sleep(0.5)
             try:
-                new_id = res.json()["result"]["message_id"]
-                idmap.setdefault(str(mid), {})[ch] = new_id
+                save(mid, ch, res.json()["result"]["message_id"])
             except Exception:
                 pass
         return res
@@ -60,6 +62,15 @@ def send(ch, from_id, ids, reply):
         res = requests.post(f"{API}/forwardMessages", json={
             "chat_id": ch, "from_chat_id": from_id, "message_ids": ids})
         if res.status_code == 200 and res.json().get("ok"):
+            try:
+                result = res.json()["result"]
+                if isinstance(result, dict):
+                    result = result.get("message_ids") or result.get("messages") or []
+                new_ids = [m["message_id"] if isinstance(m, dict) else m for m in result]
+                for src, dst in zip(ids, new_ids):
+                    save(src, ch, dst)
+            except Exception:
+                pass
             return res
 
     # فوروارد تکی
@@ -68,8 +79,7 @@ def send(ch, from_id, ids, reply):
         res = requests.post(f"{API}/forwardMessage", json={
             "chat_id": ch, "from_chat_id": from_id, "message_id": mid})
         try:
-            new_id = res.json()["result"]["message_id"]
-            idmap.setdefault(str(mid), {})[ch] = new_id
+            save(mid, ch, res.json()["result"]["message_id"])
         except Exception:
             pass
         time.sleep(0.5)
